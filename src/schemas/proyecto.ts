@@ -160,6 +160,7 @@ const detalleInversionSchema = z.object({
   activable: z.object({
     hardware: moneyField,
     software: moneyField,
+    bienesDeUso: moneyField,
     otros: moneyField,
   }).default({}),
   noActivable: z.array(conceptoMontoSchema).default([]),
@@ -501,7 +502,12 @@ export function crearProyectoVacio(): Proyecto {
         gastosIncrementales: emptyFilaResumen(),
       },
       detalleInversion: {
-        activable: { hardware: undefined, software: undefined, otros: undefined },
+        activable: {
+          hardware: undefined,
+          software: undefined,
+          bienesDeUso: undefined,
+          otros: undefined,
+        },
       },
       infoTI: {
         hardware: { equipos: undefined, instalacion: undefined, otros: undefined },

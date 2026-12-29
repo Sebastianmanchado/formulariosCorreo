@@ -3,16 +3,16 @@ import type { Proyecto } from '../../schemas/proyecto';
 
 type Props = {
   /**
-   * Handler disparado al solicitar cambio de moneda. El padre se encarga de
-   * confirmar, resetear el formulario y luego setear el valor.
+   * Handler disparado al solicitar cambio de moneda. El padre conserva los
+   * datos cargados y convierte los importes a la nueva unidad.
    */
   onRequestModeChange: (next: 'pesos' | 'usd') => void;
 };
 
 /**
  * Toggle de moneda de entrada (pesos / USD). Emite un evento al padre que
- * maneja la confirmación y el reset del formulario. USD queda deshabilitado
- * hasta que exista una cotización válida en la Carátula.
+ * convierte los montos ya cargados. USD queda deshabilitado hasta que
+ * exista una cotización válida en la Carátula.
  */
 export function MonedaToggle({ onRequestModeChange }: Props) {
   const { control } = useFormContext<Proyecto>();
@@ -36,7 +36,7 @@ export function MonedaToggle({ onRequestModeChange }: Props) {
       aria-label="Moneda de entrada"
       title={
         cotizacionOk
-          ? 'Cambiar de moneda resetea el formulario'
+          ? 'Los montos cargados se convierten a la moneda seleccionada'
           : 'Ingresá la cotización USD en la Carátula para habilitar el modo USD'
       }
     >

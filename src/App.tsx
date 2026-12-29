@@ -19,6 +19,10 @@ import {
 } from './hooks/useLocalStorage';
 import { useProyectoForm } from './hooks/useProyectoForm';
 import { crearProyectoVacio, validarParaImpresion, type Proyecto } from './schemas/proyecto';
+import {
+  convertirVanPorCambioMoneda,
+  cotizacionValida,
+} from './utils/reescalarMontos';
 import { CORREO_AMARILLO, APP_VERSION, DESTINATARIOS_FORMULARIO } from './data/constants';
 import { EnvioModal, type PdfListo } from './components/EnvioModal';
 import { generateProyectoPdf, type AttachmentGroup } from './utils/pdfGenerator';
@@ -123,52 +127,57 @@ function AppInner({ boot }: { boot: ApemStore }) {
   };
 
   const handleModedaChange = (next: 'pesos' | 'usd') => {
-    const ok = window.confirm(
-      '¿Desea continuar? Se perderán los campos numéricos ya cargados.'
-    );
-    if (!ok) return;
-
-    // Tomamos una foto del estado actual para rescatar los campos que
-    // sobreviven al cambio de moneda. El resto arranca desde cero.
     const current = methods.getValues();
-    const fresh = crearProyectoVacio();
+    const actual: 'pesos' | 'usd' =
+      current.caratula?.monedaEntrada === 'usd' ? 'usd' : 'pesos';
+    if (actual === next) return;
 
-    if (fresh.caratula) {
-      fresh.caratula.monedaEntrada = next;
+    const cotizacion = current.caratula?.cotizacionUsd;
+    if (next === 'usd' && !cotizacionValida(cotizacion)) return;
 
-      // Cotización USD — la persistimos siempre, aún en modo pesos.
-      if (current.caratula?.cotizacionUsd !== undefined) {
-        fresh.caratula.cotizacionUsd = current.caratula.cotizacionUsd;
-      }
-
-      // Descripción general: denominación + textos libres + flags + anexos
-      // adjuntos. NO copiamos tipoErogacion/modalidadEvaluacion porque
-      // pueden depender del armado económico que se está rehaciendo.
-      const curDesc = current.caratula?.descripcion;
-      if (curDesc && fresh.caratula.descripcion) {
-        fresh.caratula.descripcion.denominacion = curDesc.denominacion ?? '';
-        fresh.caratula.descripcion.descripcion = curDesc.descripcion ?? '';
-        fresh.caratula.descripcion.descripcionIncluyeAnexo =
-          curDesc.descripcionIncluyeAnexo ?? false;
-        fresh.caratula.descripcion.descripcionAnexos =
-          curDesc.descripcionAnexos ?? [];
-        fresh.caratula.descripcion.objetivos = curDesc.objetivos ?? '';
-        fresh.caratula.descripcion.objetivosIncluyeAnexo =
-          curDesc.objetivosIncluyeAnexo ?? false;
-        fresh.caratula.descripcion.objetivosAnexos =
-          curDesc.objetivosAnexos ?? [];
+    // Los montos se persisten siempre en m$. Al cambiar de moneda alcanza
+    // con mostrarlos en la nueva unidad; el VAN sí se guarda en la moneda
+    // de entrada y hay que convertirlo.
+    const converted = structuredClone(current);
+    if (converted.caratula) {
+      converted.caratula.monedaEntrada = next;
+      if (converted.caratula.evaluacion && cotizacionValida(cotizacion)) {
+        converted.caratula.evaluacion.van = convertirVanPorCambioMoneda(
+          converted.caratula.evaluacion.van,
+          actual,
+          next,
+          cotizacion
+        );
       }
     }
 
-    methods.reset(fresh);
-    // Flush inmediato del borrador ya depurado.
+    methods.reset(converted, { keepDefaultValues: true });
+    methods.setValue('caratula.cotizacionUsd', converted.caratula?.cotizacionUsd, {
+      shouldDirty: false,
+    });
+    methods.setValue(
+      'caratula.evaluacion.horizonteMeses',
+      converted.caratula?.evaluacion?.horizonteMeses,
+      { shouldDirty: false }
+    );
+    methods.setValue('caratula.evaluacion.tir', converted.caratula?.evaluacion?.tir, {
+      shouldDirty: false,
+    });
+    methods.setValue(
+      'caratula.evaluacion.tasaCorte',
+      converted.caratula?.evaluacion?.tasaCorte,
+      { shouldDirty: false }
+    );
+    methods.setValue('caratula.evaluacion.van', converted.caratula?.evaluacion?.van, {
+      shouldDirty: true,
+    });
+    methods.setValue(
+      'caratula.evaluacion.periodoRepagoMeses',
+      converted.caratula?.evaluacion?.periodoRepagoMeses,
+      { shouldDirty: false }
+    );
     catalog.saveNow();
     logger.info('currency.changed', { to: next });
-    // NO limpiamos `attachments`: los blobs referenciados por
-    // `descripcionAnexos`/`objetivosAnexos` siguen siendo válidos tras el
-    // cambio de moneda y los necesitamos para imprimir adjuntos en el PDF.
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    history.replaceState(null, '', '#caratula');
   };
 
   const handleGeneratePdf = (action: PdfAction) => {

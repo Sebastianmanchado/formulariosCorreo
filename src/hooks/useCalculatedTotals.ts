@@ -70,7 +70,7 @@ export function computeTotales(args: {
   const montoTotalTotal = montoTotalEjActual + montoTotalEjSiguientes;
 
   const act = args.detalleInversion?.activable;
-  const totalActivable = sum(act?.hardware, act?.software, act?.otros);
+  const totalActivable = sum(act?.hardware, act?.software, act?.bienesDeUso, act?.otros);
   const totalNoActivable = (args.detalleInversion?.noActivable ?? []).reduce<number>(
     (acc, it) => acc + (montoOf(it) ?? 0),
     0

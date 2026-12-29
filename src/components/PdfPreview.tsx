@@ -974,7 +974,8 @@ function CaratulaPage3({
         <Box title="Activable">
           <ItemLine label="1. Hardware" v={c?.detalleInversion?.activable?.hardware} />
           <ItemLine label="2. Software" v={c?.detalleInversion?.activable?.software} />
-          <ItemLine label="3. Otros" v={c?.detalleInversion?.activable?.otros} />
+          <ItemLine label="3. Bienes de uso" v={c?.detalleInversion?.activable?.bienesDeUso} />
+          <ItemLine label="4. Otros" v={c?.detalleInversion?.activable?.otros} />
           {isUsd ? (
             <>
               <MoneyLineUsd label="Total activable (USD)" v={totales.detalle.totalActivable} cotizacion={cot} emphasize={false} />

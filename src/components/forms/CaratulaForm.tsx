@@ -5,6 +5,10 @@ import { DESCRIPCION_MAX, type Proyecto } from '../../schemas/proyecto';
 import { useCalculatedTotals } from '../../hooks/useCalculatedTotals';
 import { formatMoneyZero, formatUsdFromMiles, parseMoney, todayISO } from '../../utils/formatters';
 import {
+  cotizacionValida,
+  reescalarMontosPorCotizacion,
+} from '../../utils/reescalarMontos';
+import {
   CalculatedField,
   Card,
   Checkbox,
@@ -22,7 +26,7 @@ import {
 } from '../ui';
 
 type CaratulaFormProps = {
-  /** Handler para cambiar la moneda; el padre confirma y resetea todo. */
+  /** Handler para cambiar la moneda; el padre convierte los montos cargados. */
   onMonedaChange: (next: 'pesos' | 'usd') => void;
 };
 
@@ -92,11 +96,18 @@ function CotizacionSection({
  *     sobreescribimos en cada keystroke.
  */
 function CotizacionInput() {
-  const { control, setValue } = useFormContext<Proyecto>();
+  const { control, setValue, getValues, reset } = useFormContext<Proyecto>();
   const formValue = useWatch({
     control,
     name: 'caratula.cotizacionUsd',
   });
+  const monedaEntrada = useWatch({
+    control,
+    name: 'caratula.monedaEntrada',
+  });
+  const ultimaCotizacionValidaRef = useRef<number | undefined>(
+    cotizacionValida(formValue) ? formValue : undefined
+  );
   const [text, setText] = useState<string>(() => formatLocalNumber(formValue));
   const [focused, setFocused] = useState(false);
 
@@ -112,6 +123,9 @@ function CotizacionInput() {
     if (formValue === lastSelfWroteRef.current) return;
     // Cambio externo detectado (no vino de nuestro onChange).
     lastSelfWroteRef.current = formValue;
+    if (cotizacionValida(formValue)) {
+      ultimaCotizacionValidaRef.current = formValue;
+    }
     if (formValue === undefined || formValue === null) {
       // Clear externo (ej: handleReset) — vaciamos siempre, incluso focused.
       setText('');
@@ -154,7 +168,22 @@ function CotizacionInput() {
           // está en medio de un ingreso inválido — no modificamos el form value.
           if (next === undefined && v.trim() !== '' && v.trim() !== '-') return;
           lastSelfWroteRef.current = next;
-          setValue('caratula.cotizacionUsd', next, { shouldDirty: true });
+          const anterior = ultimaCotizacionValidaRef.current;
+          if (
+            monedaEntrada === 'usd' &&
+            cotizacionValida(anterior) &&
+            cotizacionValida(next) &&
+            anterior !== next
+          ) {
+            const reescalado = reescalarMontosPorCotizacion(getValues(), anterior, next);
+            if (reescalado.caratula) reescalado.caratula.cotizacionUsd = next;
+            reset(reescalado, { keepDefaultValues: true });
+          } else {
+            setValue('caratula.cotizacionUsd', next, { shouldDirty: true });
+          }
+          if (cotizacionValida(next)) {
+            ultimaCotizacionValidaRef.current = next;
+          }
         }}
         className="w-full rounded-sm border border-border-input bg-white px-2 py-1.5 pr-14 text-right font-mono text-[12px] tabular-nums text-ink outline-none transition-colors placeholder:text-ink-muted/60 focus:border-accent focus:ring-2 focus:ring-accent/20"
       />
@@ -692,7 +721,8 @@ function DetalleInversionSection() {
           <div className="space-y-1.5">
             <MoneyRow label="1. Hardware" control={control} name="caratula.detalleInversion.activable.hardware" />
             <MoneyRow label="2. Software" control={control} name="caratula.detalleInversion.activable.software" />
-            <MoneyRow label="3. Otros" control={control} name="caratula.detalleInversion.activable.otros" />
+            <MoneyRow label="3. Bienes de uso" control={control} name="caratula.detalleInversion.activable.bienesDeUso" />
+            <MoneyRow label="4. Otros" control={control} name="caratula.detalleInversion.activable.otros" />
             <TotalRow
               label="Total activable"
               value={detalle.totalActivable}
